@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>造纸质检 · 黑斑分块推理</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --ink: #17212b;
+      --muted: #607080;
+      --line: #dce3ea;
+      --blue: #1e73ff;
+      --red: #d92d20;
+      --green: #079455;
+      --amber: #b54708;
+      --shadow: 0 10px 30px rgba(16, 24, 40, .08);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: linear-gradient(180deg, #eef4ff 0, var(--bg) 240px);
+      color: var(--ink);
+      font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+        "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 36px 22px 64px; }
+    header h1 { margin: 0 0 8px; font-size: 30px; letter-spacing: .02em; }
+    header p { margin: 0; color: var(--muted); max-width: 850px; }
+    .grid { display: grid; grid-template-columns: 360px 1fr; gap: 22px; margin-top: 26px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 22px;
+    }
+    .card h2 { margin: 0 0 16px; font-size: 19px; }
+    label { display: block; font-weight: 650; margin: 16px 0 7px; }
+    input[type="file"], input[type="number"] {
+      width: 100%;
+      border: 1px solid #c8d2dc;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #fff;
+      font: inherit;
+    }
+    input:focus { outline: 3px solid rgba(30,115,255,.16); border-color: var(--blue); }
+    .help { color: var(--muted); font-size: 13px; margin-top: 6px; }
+    .buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      font: inherit;
+    }
+    .primary { background: var(--blue); color: white; }
+    .primary:hover { background: #155fd4; }
+    .secondary { background: #eaf1ff; color: #1456c8; }
+    .secondary:hover { background: #dce8ff; }
+    .error {
+      margin-top: 18px;
+      border: 1px solid #fda29b;
+      background: #fef3f2;
+      color: #912018;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-weight: 650;
+      white-space: pre-wrap;
+    }
+    .stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 18px; }
+    @media (max-width: 760px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+    .stat { border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; background: #fbfcfe; }
+    .stat .k { color: var(--muted); font-size: 12.5px; }
+    .stat .v { font-size: 21px; font-weight: 800; margin-top: 2px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 13px;
+      font-weight: 750;
+    }
+    .ok { background: #ecfdf3; color: #027a48; }
+    .images { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+    @media (max-width: 1100px) { .images { grid-template-columns: 1fr; } }
+    figure { margin: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fafbfc; }
+    figure img { display: block; width: 100%; height: auto; image-rendering: pixelated; background: #fff; }
+    figcaption { padding: 10px 12px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+    .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+    details { margin-top: 18px; }
+    summary { cursor: pointer; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+    th, td { border-bottom: 1px solid var(--line); padding: 8px 7px; text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    th { color: var(--muted); font-weight: 700; background: #f8fafc; }
+    .architecture { margin-top: 18px; padding: 14px 16px; background: #f8fafc; border: 1px dashed #c8d2dc; border-radius: 12px; color: #344054; font-size: 13.5px; }
+    code { background: #eef2f6; padding: 1px 5px; border-radius: 5px; }
+    a { color: var(--blue); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>造纸质检 · 黑斑分块推理</h1>
+    <p>上传灰度巡检图并填写模型单次可接收的图块像素上限。系统会计算每个输出像素所需的最小原图上下文，按预算分块执行固定 NumPy 模型，并核对分块掩膜与整图推理逐像素一致。</p>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>巡检输入</h2>
+      <form method="post" action="/analyze" enctype="multipart/form-data">
+        <label for="image">灰度图片</label>
+        <input id="image" name="image" type="file" accept="image/*,.png,.jpg,.jpeg,.bmp,.tif,.tiff,.webp">
+        <div class="help">支持 PNG / JPEG / BMP / TIFF / WebP；非灰度图会按亮度转换。上传上限 16 MB。</div>
+
+        <label for="pixel_budget">单块像素上限</label>
+        <input id="pixel_budget" name="pixel_budget" type="number" min="1" step="1"
+               value="{{ budget_value if budget_value is defined and budget_value else default_budget }}">
+        <div class="help">例如 <code>1024</code> 表示输入块（含周边上下文）最多 1024 像素。较大图片的理论最小需求通常为 5×5=25。</div>
+
+        <div class="buttons">
+          <button class="primary" type="submit">开始质检</button>
+          {% if sample_exists %}
+          <button class="secondary" type="submit" name="use_sample" value="1">用跨块样图试跑</button>
+          {% endif %}
+        </div>
+      </form>
+
+      {% if error %}
+      <div class="error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <div class="architecture">
+        <strong>固定模型</strong><br>
+        灰度 → 暗度 <code>1−x/255</code> → 3×3 / stride 2 / zero-pad 1 → ReLU →
+        最近邻 ×2 并裁回原尺寸 → 3×3 / stride 1 / zero-pad 1 → <code>logit &gt; 0</code>。
+        <br><br>
+        <a href="/sample.png" target="_blank" rel="noreferrer">查看内置黑斑跨块样图</a>
+      </div>
+    </section>
+
+    <main class="card">
+      {% if not result and not error %}
+        <h2>结果区</h2>
+        <p class="help">可点击左侧“用跨块样图试跑”，默认预算 <strong>{{ default_budget }}</strong> 会把 65×49 的奇数尺寸样图分成 4 个输出块，黑斑正好跨过中心块边界。</p>
+      {% elif error %}
+        <h2>无法交付完整掩膜</h2>
+        <p class="help">当前预算连至少一个输出像素所需的最小原图矩形都无法容纳，因此本页不生成掩膜或分块结果。请提高预算后重试。</p>
+      {% else %}
+        <h2>质检结果</h2>
+        <div class="stats">
+          <div class="stat">
+            <div class="k">原图尺寸</div>
+            <div class="v">{{ result.width }}×{{ result.height }}</div>
+          </div>
+          <div class="stat">
+            <div class="k">最大输入块</div>
+            <div class="v">{{ result.max_input_block.width }}×{{ result.max_input_block.height }}</div>
+            <div class="k">{{ result.max_input_pixels }} / {{ result.budget }} 像素</div>
+          </div>
+          <div class="stat">
+            <div class="k">分块数</div>
+            <div class="v">{{ result.tile_count }}</div>
+          </div>
+          <div class="stat">
+            <div class="k">逐像素一致性</div>
+            <div class="v">
+              {% if result.exact_match %}
+              <span class="badge ok">✓ 完全相同</span>
+              {% else %}
+              <span class="badge" style="background:#fef3f2;color:#b42318">× 不一致</span>
+              {% endif %}
+            </div>
+            <div class="k">最小上下文 {{ result.minimum_required_shape[0] }}×{{ result.minimum_required_shape[1] }}={{ result.minimum_required_pixels }}</div>
+          </div>
+        </div>
+
+        <div class="images">
+          <figure>
+            <img src="{{ result.images.overlay }}" alt="黑斑掩膜叠加与分块边界">
+            <figcaption>红色为黑斑掩膜；{% if result.tile_boundaries_drawn %}蓝框为输出分块，{% endif %}绿框为实际最大输入块（含上下文）。 <a href="{{ result.images.overlay }}" download="black_spot_overlay.png">下载叠加图</a></figcaption>
+          </figure>
+          <figure>
+            <img src="{{ result.images.mask }}" alt="黑白黑斑掩膜">
+            <figcaption>黑斑掩膜（白色 = 黑斑）。 <a href="{{ result.images.mask }}" download="black_spot_mask.png">下载 PNG</a></figcaption>
+          </figure>
+          <figure>
+            <img src="{{ result.images.original }}" alt="原始灰度图">
+            <figcaption>解码后的灰度原图</figcaption>
+          </figure>
+        </div>
+
+        <div class="legend">
+          {% if result.tile_boundaries_drawn %}
+          <span><i class="swatch" style="background:#1e73ff"></i>输出块边界</span>
+          {% endif %}
+          <span><i class="swatch" style="background:#079455"></i>最大输入块 / 上下文</span>
+          <span><i class="swatch" style="background:#eb2d2d"></i>黑斑掩膜</span>
+        </div>
+
+        {% if result.tile_count <= 100 %}
+        <details open>
+          <summary>分块与实际输入矩形（{{ result.tile_count }}）</summary>
+          <table>
+            <thead>
+              <tr><th>#</th><th>输出矩形 [r0:r1)×[c0:c1)</th><th>输出像素</th><th>输入块尺寸</th><th>输入像素</th></tr>
+            </thead>
+            <tbody>
+              {% for tile in result.tiles %}
+              <tr>
+                <td>{{ tile.index }}</td>
+                <td>[{{ tile.output.r0 }}:{{ tile.output.r1 }}) × [{{ tile.output.c0 }}:{{ tile.output.c1 }})</td>
+                <td>{{ tile.output.width * tile.output.height }}</td>
+                <td>{{ tile.source.height }}×{{ tile.source.width }}</td>
+                <td><strong>{{ tile.source.pixels }}</strong></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </details>
+        {% else %}
+        <details>
+          <summary>分块较多，仅显示前 100 项（共 {{ result.tiles|length }}）</summary>
+          <table>
+            <thead><tr><th>#</th><th>输出矩形</th><th>输入块尺寸</th><th>输入像素</th></tr></thead>
+            <tbody>
+              {% for tile in result.tiles[:100] %}
+              <tr>
+                <td>{{ tile.index }}</td>
+                <td>[{{ tile.output.r0 }}:{{ tile.output.r1 }}) × [{{ tile.output.c0 }}:{{ tile.output.c1 }})</td>
+                <td>{{ tile.source.height }}×{{ tile.source.width }}</td>
+                <td><strong>{{ tile.source.pixels }}</strong></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </details>
+        {% endif %}
+      {% endif %}
+    </main>
+  </div>
+</div>
+</body>
+</html>
